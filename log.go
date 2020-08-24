@@ -65,6 +65,11 @@ func init() {
 	})
 }
 
+// SetCaller 是否显示调用位置
+func SetCaller(isReport bool) {
+	logger.SetReportCaller(isReport)
+}
+
 // Log makes use of github.com/go-log/log.Log
 func Log(v ...interface{}) {
 	if len(prefix) > 0 {
