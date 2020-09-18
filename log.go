@@ -3,8 +3,9 @@ package xlog
 import (
 	"fmt"
 	"os"
-
-	"xswitch.cn/core/xlog/formatter"
+	"path"
+	"runtime"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 )
@@ -41,6 +42,30 @@ const (
 	TraceLevel
 )
 
+// logCallerfilePath returns a package/file:line description of the caller,
+// preserving only the leaf directory name and file name.
+func logCallerfilePath(loggingFilePath string) string {
+	// To make sure we trim the path correctly on Windows too, we
+	// counter-intuitively need to use '/' and *not* os.PathSeparator here,
+	// because the path given originates from Go stdlib, specifically
+	// runtime.Caller() which (as of Mar/17) returns forward slashes even on
+	// Windows.
+	//
+	// See https://github.com/golang/go/issues/3335
+	// and https://github.com/golang/go/issues/18151
+	//
+	// for discussion on the issue on Go side.
+	idx := strings.LastIndexByte(loggingFilePath, '/')
+	if idx == -1 {
+		return loggingFilePath
+	}
+	idx = strings.LastIndexByte(loggingFilePath[:idx], '/')
+	if idx == -1 {
+		return loggingFilePath
+	}
+	return loggingFilePath[idx+1:]
+}
+
 func init() {
 	switch os.Getenv("MICRO_LOG_LEVEL") {
 	case "trace":
@@ -55,19 +80,47 @@ func init() {
 		level = logrus.ErrorLevel
 	case "fatal":
 		level = logrus.FatalLevel
+	default:
+		level = logrus.TraceLevel
 	}
 
 	logger.SetLevel(level)
-	logger.SetReportCaller(true)
-	logger.SetFormatter(&formatter.Formatter{
-		HideKeys:        false,
+	logger.SetReportCaller(false)
+	logger.SetFormatter(&JSONFormatter{
 		TimestampFormat: "2006-01-02 15:04:05.000",
+		PrettyPrint:     false,
+		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
+			s := strings.Split(f.Function, ".")
+			funcname := s[len(s)-1]
+			_, filename := path.Split(f.File)
+			return funcname, filename
+		},
+	})
+
+	logger.SetFormatter(&TextFormatter{
+		TimestampFormat: "2006-01-02 15:04:05.000",
+		FullTimestamp:   true,
+		PadLevelText:    true,
+		DisableColors:   true,
+		DisableQuote:    true,
+		SortingFunc: func(keys []string) []string {
+			keys = []string{
+				"time", "file", "level", "msg",
+			}
+			return keys
+		},
+		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
+			s := strings.Split(f.Function, ".")
+			funcname := s[len(s)-1]
+			filename := logCallerfilePath(f.File)
+			return fmt.Sprintf("%s()", funcname), fmt.Sprintf("%s:%d", filename, f.Line)
+		},
 	})
 }
 
 // SetCaller 是否显示调用位置
 func SetCaller(isReport bool) {
-	logger.SetReportCaller(isReport)
+	SetReportCaller(isReport)
 }
 
 // Log makes use of github.com/go-log/log.Log
