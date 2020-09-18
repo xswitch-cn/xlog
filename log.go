@@ -17,8 +17,8 @@ var (
 	// default log level is info
 	level = logrus.TraceLevel
 
-	// prefix for all messages
-	prefix string
+	// add service name for all messages
+	service string
 )
 
 const (
@@ -104,10 +104,14 @@ func init() {
 		DisableColors:   true,
 		DisableQuote:    true,
 		SortingFunc: func(keys []string) []string {
-			keys = []string{
+			if len(service) > 0 {
+				return []string{
+					"time", "file", "level", "service", "msg",
+				}
+			}
+			return []string{
 				"time", "file", "level", "msg",
 			}
-			return keys
 		},
 		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
 			s := strings.Split(f.Function, ".")
@@ -125,19 +129,20 @@ func SetCaller(isReport bool) {
 
 // Log makes use of github.com/go-log/log.Log
 func Log(v ...interface{}) {
-	if len(prefix) > 0 {
-		logger.Log(logrus.InfoLevel, append([]interface{}{prefix, " "}, v...)...)
-		return
+	if len(service) > 0 {
+		logger.WithFields(logrus.Fields{"service": service}).Log(logrus.InfoLevel, v...)
+	} else {
+		logger.Log(logrus.InfoLevel, v...)
 	}
-	logger.Log(logrus.InfoLevel, v...)
 }
 
 // Logf makes use of github.com/go-log/log.Logf
 func Logf(format string, v ...interface{}) {
-	if len(prefix) > 0 {
-		format = prefix + " " + format
+	if len(service) > 0 {
+		logger.WithFields(logrus.Fields{"service": service}).Logf(logrus.InfoLevel, format, v...)
+	} else {
+		logger.Logf(logrus.InfoLevel, format, v...)
 	}
-	logger.Logf(logrus.InfoLevel, format, v...)
 }
 
 // WithLevel logs with the level specified
@@ -145,7 +150,13 @@ func WithLevel(l logrus.Level, v ...interface{}) {
 	if l > level {
 		return
 	}
-	logger.Log(l, v...)
+
+	if len(service) > 0 {
+		logger.WithFields(logrus.Fields{"service": service}).Log(l, v...)
+	} else {
+		logger.Log(l, v...)
+	}
+
 }
 
 // WithLevelf logs with the level specified
@@ -153,7 +164,13 @@ func WithLevelf(l logrus.Level, format string, v ...interface{}) {
 	if l > level {
 		return
 	}
-	logger.Logf(l, format, v...)
+
+	if len(service) > 0 {
+		logger.WithFields(logrus.Fields{"service": service}).Logf(l, format, v...)
+	} else {
+		logger.Logf(l, format, v...)
+
+	}
 }
 
 // Trace provides trace level logging
@@ -233,12 +250,7 @@ func GetLevel() logrus.Level {
 	return level
 }
 
-// SetPrefix Set a prefix for the logger
-func SetPrefix(p string) {
-	prefix = p
-}
-
 // Name Set service name
 func Name(name string) {
-	prefix = fmt.Sprintf("[%s]", name)
+	service = fmt.Sprintf("%s", name)
 }

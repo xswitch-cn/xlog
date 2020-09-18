@@ -16,6 +16,7 @@ func log() {
 }
 
 func main() {
+	xlog.Name("xcc")
 	log()
 	return
 }
