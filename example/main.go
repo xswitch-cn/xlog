@@ -1,11 +1,16 @@
 package main
 
-import "xswitch.cn/core/xlog"
+import (
+	"xswitch.cn/core/xlog"
+	"xswitch.cn/core/xlog/example/mylog"
+)
 
 func log2() {
-	xlog.Debug("debug+++=")
-	xlog.Info("debug+++=")
-	xlog.Errorf("debug+++=")
+	xlog.Name("xcc")
+	xlog.Debug("log2 debug+++=")
+	xlog.Info("log2 debug+++=")
+	xlog.Errorf("log2 debug+++=")
+	mylog.Log3()
 }
 
 func log() {
@@ -16,7 +21,7 @@ func log() {
 }
 
 func main() {
-	xlog.Name("xcc")
 	log()
+	mylog.Log3()
 	return
 }

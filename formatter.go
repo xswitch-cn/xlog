@@ -29,7 +29,7 @@ var (
 
 const (
 	maximumCallerDepth int = 25
-	knownLogrusFrames  int = 9
+	knownLogrusFrames  int = 8
 )
 
 func init() {
@@ -189,7 +189,7 @@ func getCaller() *runtime.Frame {
 		pkg := getPackageName(f.Function)
 
 		// If the caller isn't part of this package, we're done
-		if pkg != logrusPackage && !strings.Contains(pkg, "xswitch.cn/core/xlog") {
+		if pkg != logrusPackage && pkg != "github.com/sirupsen/logrus" {
 			return &f //nolint:scopelint
 		}
 	}
