@@ -17,7 +17,9 @@ import (
 
 const (
 	red    = 31
+	green  = 32
 	yellow = 33
+	purple = 35
 	blue   = 36
 	gray   = 37
 )
@@ -229,12 +231,16 @@ func (f *TextFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 func (f *TextFormatter) printColored(b *bytes.Buffer, entry *logrus.Entry, keys []string, data logrus.Fields, timestampFormat string) {
 	var levelColor int
 	switch entry.Level {
-	case logrus.DebugLevel, logrus.TraceLevel:
+	case logrus.TraceLevel:
 		levelColor = gray
-	case logrus.WarnLevel:
+	case logrus.DebugLevel:
 		levelColor = yellow
+	case logrus.WarnLevel:
+		levelColor = purple
 	case logrus.ErrorLevel, logrus.FatalLevel, logrus.PanicLevel:
 		levelColor = red
+	case logrus.InfoLevel:
+		levelColor = green
 	default:
 		levelColor = blue
 	}
@@ -276,18 +282,20 @@ func (f *TextFormatter) printColored(b *bytes.Buffer, entry *logrus.Entry, keys 
 		}
 	}
 
+	service, ok := data["service"]
+	if !ok {
+		service = ""
+	} else {
+		service = fmt.Sprintf(" [%s]", service)
+	}
+
 	switch {
 	case f.DisableTimestamp:
 		fmt.Fprintf(b, "\x1b[%dm%s\x1b[0m%s %-44s ", levelColor, levelText, caller, entry.Message)
 	case !f.FullTimestamp:
 		fmt.Fprintf(b, "\x1b[%dm%s\x1b[0m[%04d]%s %-44s ", levelColor, levelText, int(entry.Time.Sub(baseTimestamp)/time.Second), caller, entry.Message)
 	default:
-		fmt.Fprintf(b, " %s \x1b[%dm%s\x1b[0m%s %-44s ", entry.Time.Format(timestampFormat), levelColor, levelText, caller, entry.Message)
-	}
-	for _, k := range keys {
-		v := data[k]
-		fmt.Fprintf(b, " \x1b[%dm%s\x1b[0m=", levelColor, k)
-		f.appendValue(b, v)
+		fmt.Fprintf(b, "%s\x1b[%dm %s%s %s %-44s\x1b[0m", entry.Time.Format(timestampFormat), levelColor, levelText, service, caller, entry.Message)
 	}
 }
 

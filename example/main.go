@@ -6,17 +6,21 @@ import (
 )
 
 func log2() {
-	xlog.Name("xcc")
-	xlog.Debug("log2 debug+++=")
-	xlog.Info("log2 debug+++=")
-	xlog.Errorf("log2 debug+++=")
+	xlog.Name("XCC")
+	xlog.Debug("Debug+++=")
+	xlog.Info("Info+++=")
+	xlog.Errorf("Errorf+++=")
+	xlog.Trace("Trace+++=")
 	mylog.Log3()
 }
 
 func log() {
-	xlog.Debug("debug+++=")
-	xlog.Info("debug+++=")
-	xlog.Errorf("debug+++=")
+	xlog.Debug("Debug+++=")
+	xlog.Info("Info+++=")
+	xlog.Errorf("Errorf+++=")
+	xlog.Trace("Trace+++=")
+	xlog.Warn("Warn+++=")
+
 	log2()
 }
 

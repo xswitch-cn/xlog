@@ -3,7 +3,6 @@ package xlog
 import (
 	"fmt"
 	"os"
-	"path"
 	"runtime"
 	"strings"
 
@@ -85,39 +84,51 @@ func init() {
 	}
 
 	logger.SetLevel(level)
-	logger.SetReportCaller(false)
-	logger.SetFormatter(&JSONFormatter{
-		TimestampFormat: "2006-01-02 15:04:05.000",
-		PrettyPrint:     false,
-		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
-			s := strings.Split(f.Function, ".")
-			funcname := s[len(s)-1]
-			_, filename := path.Split(f.File)
-			return funcname, filename
-		},
-	})
+	// JSON
+	// logger.SetReportCaller(false)
+	// logger.SetFormatter(&JSONFormatter{
+	// 	TimestampFormat: "2006-01-02 15:04:05.000",
+	// 	PrettyPrint:     false,
+	// 	CallerPrettyfier: func(f *runtime.Frame) (string, string) {
+	// 		s := strings.Split(f.Function, ".")
+	// 		funcname := s[len(s)-1]
+	// 		_, filename := path.Split(f.File)
+	// 		return funcname, filename
+	// 	},
+	// })
+
+	// MICRO
+	// logger.SetFormatter(&TextFormatter{
+	// 	TimestampFormat: "2006-01-02 15:04:05.000",
+	// 	FullTimestamp:   true,
+	// 	PadLevelText:    false,
+	// 	DisableColors:   true,
+	// 	DisableQuote:    true,
+	// 	SortingFunc: func(keys []string) []string {
+	// 		if len(service) > 0 {
+	// 			return []string{
+	// 				"time", "level", "file", "service", "msg",
+	// 			}
+	// 		}
+	// 		return []string{
+	// 			"time", "level", "file", "msg",
+	// 		}
+	// 	},
+	// 	CallerPrettyfier: func(f *runtime.Frame) (string, string) {
+	// 		filename := logCallerfilePath(f.File)
+	// 		return "", fmt.Sprintf("%s:%d", filename, f.Line)
+	// 	},
+	// })
 
 	logger.SetFormatter(&TextFormatter{
 		TimestampFormat: "2006-01-02 15:04:05.000",
 		FullTimestamp:   true,
-		PadLevelText:    true,
-		DisableColors:   true,
+		PadLevelText:    false,
+		DisableColors:   false,
 		DisableQuote:    true,
-		SortingFunc: func(keys []string) []string {
-			if len(service) > 0 {
-				return []string{
-					"time", "file", "level", "service", "msg",
-				}
-			}
-			return []string{
-				"time", "file", "level", "msg",
-			}
-		},
 		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
-			s := strings.Split(f.Function, ".")
-			funcname := s[len(s)-1]
 			filename := logCallerfilePath(f.File)
-			return fmt.Sprintf("%s()", funcname), fmt.Sprintf("%s:%d", filename, f.Line)
+			return "", fmt.Sprintf("%s:%d", filename, f.Line)
 		},
 	})
 }
