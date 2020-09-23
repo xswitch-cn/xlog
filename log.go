@@ -1,6 +1,7 @@
 package xlog
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"runtime"
@@ -244,6 +245,12 @@ func Fatal(v ...interface{}) {
 func Fatalf(format string, v ...interface{}) {
 	WithLevelf(logrus.FatalLevel, format, v...)
 	os.Exit(1)
+}
+
+// Pretty Log PrettyJSON
+func Pretty(v ...interface{}) {
+	b, _ := json.MarshalIndent(v, " ", "   ")
+	logger.Log(logrus.InfoLevel, "\n", string(b))
 }
 
 // GetLogger returns the local logger
