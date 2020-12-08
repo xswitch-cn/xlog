@@ -253,7 +253,7 @@ func Pretty(v ...interface{}) {
 	logger.Log(logrus.InfoLevel, "\n", string(b))
 }
 
-// Pretty Log PrettyJSON
+// PrettyLog Log PrettyJSON
 func PrettyLog(l logrus.Level, v ...interface{}) {
 	b, _ := json.MarshalIndent(v, " ", "   ")
 	logger.Log(l, "\n", string(b))
