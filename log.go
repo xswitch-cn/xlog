@@ -249,13 +249,13 @@ func Fatalf(format string, v ...interface{}) {
 
 // Pretty Log PrettyJSON
 func Pretty(v ...interface{}) {
-	b, _ := json.MarshalIndent(v, " ", "   ")
+	b, _ := json.MarshalIndent(v, "", "  ")
 	logger.Log(logrus.InfoLevel, "\n", string(b))
 }
 
 // PrettyLog Log PrettyJSON
 func PrettyLog(l logrus.Level, v ...interface{}) {
-	b, _ := json.MarshalIndent(v, " ", "   ")
+	b, _ := json.MarshalIndent(v, "", "  ")
 	logger.Log(l, "\n", string(b))
 }
 
