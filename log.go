@@ -278,3 +278,10 @@ func GetLevel() logrus.Level {
 func Name(name string) {
 	service = fmt.Sprintf("%s", name)
 }
+
+// RpcTrace rpc logger
+func RpcTrace(name string, request interface{}, response interface{}) {
+	req, _ := json.MarshalIndent(request, "", "  ")
+	rsp, _ := json.MarshalIndent(response, "", "  ")
+	logger.Log(logrus.TraceLevel, fmt.Sprintf("[%s]\nrequest:%s\nresponse:\n%s", name, string(req), string(rsp)))
+}
