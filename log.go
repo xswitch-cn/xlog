@@ -283,5 +283,5 @@ func Name(name string) {
 func RpcTrace(method string, request interface{}, response interface{}) {
 	req, _ := json.MarshalIndent(request, "", "  ")
 	rsp, _ := json.MarshalIndent(response, "", "  ")
-	WithLevel(logrus.TraceLevel, fmt.Sprintf("\nmethod: %s\nrequest:\n%s\nresponse:\n%s", method, string(req), string(rsp)))
+	WithLevel(logrus.TraceLevel, fmt.Sprintf("%s\nrequest:\n%s\nresponse:\n%s", method, string(req), string(rsp)))
 }
