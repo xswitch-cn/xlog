@@ -280,8 +280,8 @@ func Name(name string) {
 }
 
 // RpcTrace rpc logger
-func RpcTrace(name string, request interface{}, response interface{}) {
+func RpcTrace(method string, request interface{}, response interface{}) {
 	req, _ := json.MarshalIndent(request, "", "  ")
 	rsp, _ := json.MarshalIndent(response, "", "  ")
-	logger.Log(logrus.TraceLevel, fmt.Sprintf("[%s]\nrequest:%s\nresponse:\n%s", name, string(req), string(rsp)))
+	WithLevel(logrus.TraceLevel, fmt.Sprintf("\nmethod: %s\nrequest:\n%s\nresponse:\n%s", method, string(req), string(rsp)))
 }
