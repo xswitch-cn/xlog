@@ -136,7 +136,7 @@ func (f *TextFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 	for k, v := range entry.Data {
 		data[k] = v
 	}
-	prefixFieldClashes(data, f.FieldMap, hasCaller())
+	prefixFieldClashes(data, f.FieldMap, entry.HasCaller())
 	keys := make([]string, 0, len(data))
 	for k := range data {
 		keys = append(keys, k)
@@ -153,13 +153,12 @@ func (f *TextFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 		fixedKeys = append(fixedKeys, f.FieldMap.resolve(FieldKeyMsg))
 	}
 
-	if hasCaller() {
-		entryCaller := getCaller()
+	if entry.HasCaller() {
 		if f.CallerPrettyfier != nil {
-			funcVal, fileVal = f.CallerPrettyfier(entryCaller)
+			funcVal, fileVal = f.CallerPrettyfier(entry.Caller)
 		} else {
-			funcVal = entryCaller.Function
-			fileVal = fmt.Sprintf("%s:%d", entryCaller.File, entryCaller.Line)
+			funcVal = entry.Caller.Function
+			fileVal = fmt.Sprintf("%s:%d", entry.Caller.File, entry.Caller.Line)
 		}
 
 		if funcVal != "" {
@@ -264,13 +263,12 @@ func (f *TextFormatter) printColored(b *bytes.Buffer, entry *logrus.Entry, keys 
 	entry.Message = strings.TrimSuffix(entry.Message, "\n")
 	caller := ""
 
-	if hasCaller() {
-		entryCaller := getCaller()
-		funcVal := fmt.Sprintf("%s()", entryCaller.Function)
-		fileVal := fmt.Sprintf("%s:%d", entryCaller.File, entryCaller.Line)
+	if entry.HasCaller() {
+		funcVal := fmt.Sprintf("%s()", entry.Caller.Function)
+		fileVal := fmt.Sprintf("%s:%d", entry.Caller.File, entry.Caller.Line)
 
 		if f.CallerPrettyfier != nil {
-			funcVal, fileVal = f.CallerPrettyfier(entryCaller)
+			funcVal, fileVal = f.CallerPrettyfier(entry.Caller)
 		}
 
 		if fileVal == "" {

@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package logrusloki;
+package xlog;
 
 import "google/protobuf/timestamp.proto";
 

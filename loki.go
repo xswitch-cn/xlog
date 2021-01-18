@@ -1,5 +1,5 @@
 //go:generate protoc -I . --go_out=. logproto.proto
-package logrusloki
+package xlog
 
 import (
 	"bufio"
@@ -88,6 +88,9 @@ func (l *Loki) AddData(key, value string) {
 }
 
 func (l *Loki) Fire(entry *logrus.Entry) error {
+	if entry.HasCaller() {
+		entry.Caller = getCaller()
+	}
 	l.lineChan <- entry
 	return nil
 }
@@ -138,7 +141,13 @@ func (l *Loki) run() {
 			for key, value := range l.data {
 				l.entry.labels[key] = value
 			}
-			l.entry.Entry.Line = ll.Message
+
+			message, err := ll.String()
+			if err != nil {
+				message = ll.Message
+			}
+
+			l.entry.Entry.Line = message
 
 			if batchSize+len(l.entry.Line) > l.BatchSize {
 				if err := l.sendBatch(batch); err != nil {

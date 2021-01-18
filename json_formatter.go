@@ -91,12 +91,11 @@ func (f *JSONFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 	data[f.FieldMap.resolve(FieldKeyMsg)] = entry.Message
 	data[f.FieldMap.resolve(FieldKeyLevel)] = entry.Level.String()
 
-	if hasCaller() {
-		entryCaller := getCaller()
-		funcVal := entryCaller.Function
-		fileVal := fmt.Sprintf("%s:%d", entryCaller.File, entryCaller.Line)
+	if entry.HasCaller() {
+		funcVal := entry.Caller.Function
+		fileVal := fmt.Sprintf("%s:%d", entry.Caller.File, entry.Caller.Line)
 		if f.CallerPrettyfier != nil {
-			funcVal, fileVal = f.CallerPrettyfier(entryCaller)
+			funcVal, fileVal = f.CallerPrettyfier(entry.Caller)
 		}
 		if funcVal != "" {
 			data[f.FieldMap.resolve(FieldKeyFunc)] = funcVal

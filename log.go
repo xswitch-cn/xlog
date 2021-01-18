@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/sirupsen/logrus"
-	"xswitch.cn/core/xlog/logrusloki"
 )
 
 var (
@@ -67,6 +66,11 @@ func logCallerfilePath(loggingFilePath string) string {
 	return loggingFilePath[idx+1:]
 }
 
+func callerPrettyfier(f *runtime.Frame) (string, string) {
+	filename := logCallerfilePath(f.File)
+	return "", fmt.Sprintf("%s:%d", filename, f.Line)
+}
+
 func init() {
 	// JSON
 	// logger.SetReportCaller(false)
@@ -105,26 +109,24 @@ func init() {
 	// })
 
 	logger.SetFormatter(&TextFormatter{
-		TimestampFormat: "2006-01-02 15:04:05.000",
-		FullTimestamp:   true,
-		PadLevelText:    false,
-		DisableColors:   false,
-		DisableQuote:    true,
-		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
-			filename := logCallerfilePath(f.File)
-			return "", fmt.Sprintf("%s:%d", filename, f.Line)
-		},
+		TimestampFormat:  "2006-01-02 15:04:05.000",
+		FullTimestamp:    true,
+		PadLevelText:     false,
+		DisableColors:    false,
+		DisableQuote:     true,
+		CallerPrettyfier: callerPrettyfier,
 	})
+	logger.SetReportCaller(true)
 }
 
 // SetCaller 是否显示调用位置
 func SetCaller(isReport bool) {
-	SetReportCaller(isReport)
+	logger.SetReportCaller(isReport)
 }
 
 // SetLoki
 func SetLoki(uri string) error {
-	loki, err := logrusloki.NewLoki(uri, service, 102400, 1)
+	loki, err := NewLoki(uri, service, 102400, 1)
 	if err != nil {
 		return err
 	}
