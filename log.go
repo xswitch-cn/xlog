@@ -275,7 +275,7 @@ func SetLevel(l string) {
 	default:
 		level = logrus.TraceLevel
 	}
-
+	logger.SetLevel(level)
 }
 
 // GetLevel returns the current level
