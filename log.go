@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sirupsen/logrus"
+	"xswitch.cn/core/xlog/logrusloki"
 )
 
 var (
@@ -67,24 +68,6 @@ func logCallerfilePath(loggingFilePath string) string {
 }
 
 func init() {
-	switch os.Getenv("MICRO_LOG_LEVEL") {
-	case "trace":
-		level = logrus.TraceLevel
-	case "debug":
-		level = logrus.DebugLevel
-	case "warn":
-		level = logrus.WarnLevel
-	case "info":
-		level = logrus.InfoLevel
-	case "error":
-		level = logrus.ErrorLevel
-	case "fatal":
-		level = logrus.FatalLevel
-	default:
-		level = logrus.TraceLevel
-	}
-
-	logger.SetLevel(level)
 	// JSON
 	// logger.SetReportCaller(false)
 	// logger.SetFormatter(&JSONFormatter{
@@ -137,6 +120,16 @@ func init() {
 // SetCaller 是否显示调用位置
 func SetCaller(isReport bool) {
 	SetReportCaller(isReport)
+}
+
+// SetLoki
+func SetLoki(uri string) error {
+	loki, err := logrusloki.NewLoki(uri, service, 102400, 1)
+	if err != nil {
+		return err
+	}
+	logger.AddHook(loki)
+	return nil
 }
 
 // Log makes use of github.com/go-log/log.Log
@@ -265,8 +258,24 @@ func GetLogger() *logrus.Logger {
 }
 
 // SetLevel sets the log level
-func SetLevel(l logrus.Level) {
-	level = l
+func SetLevel(l string) {
+	switch l {
+	case "trace":
+		level = logrus.TraceLevel
+	case "debug":
+		level = logrus.DebugLevel
+	case "warn":
+		level = logrus.WarnLevel
+	case "info":
+		level = logrus.InfoLevel
+	case "error":
+		level = logrus.ErrorLevel
+	case "fatal":
+		level = logrus.FatalLevel
+	default:
+		level = logrus.TraceLevel
+	}
+
 }
 
 // GetLevel returns the current level
