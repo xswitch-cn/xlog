@@ -117,6 +117,7 @@ func init() {
 		CallerPrettyfier: callerPrettyfier,
 	})
 	logger.SetReportCaller(true)
+	NewCallerHook(logger)
 }
 
 // SetCaller 是否显示调用位置

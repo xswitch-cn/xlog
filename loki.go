@@ -88,9 +88,6 @@ func (l *Loki) AddData(key, value string) {
 }
 
 func (l *Loki) Fire(entry *logrus.Entry) error {
-	if entry.HasCaller() {
-		entry.Caller = getCaller()
-	}
 	l.lineChan <- entry
 	return nil
 }
