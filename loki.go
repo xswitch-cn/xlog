@@ -135,6 +135,7 @@ func (l *Loki) run() {
 			}
 
 			l.entry = entry{model.LabelSet{}, &Entry{Timestamp: ts}}
+			l.entry.labels["app"] = "xcc"
 			l.entry.labels["level"] = model.LabelValue(ll.Level.String())
 			l.entry.labels["hostname"] = model.LabelValue(l.hostname)
 			l.entry.labels["service"] = model.LabelValue(l.service)
