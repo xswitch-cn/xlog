@@ -242,16 +242,28 @@ func Fatalf(format string, v ...interface{}) {
 	os.Exit(1)
 }
 
-// Pretty Log PrettyJSON
+// Pretty provides pretty trace level logging
 func Pretty(v ...interface{}) {
 	b, _ := json.MarshalIndent(v, "", "  ")
-	logger.Log(logrus.InfoLevel, "\n", string(b))
+	WithLevel(logrus.TraceLevel, "\n", string(b))
 }
 
-// PrettyLog Log PrettyJSON
+// Prettyf provides pretty trace level logging
+func Prettyf(format string, v ...interface{}) {
+	b, _ := json.MarshalIndent(v, "", "  ")
+	WithLevelf(logrus.TraceLevel, format, "\n", string(b))
+}
+
+// PrettyLog provides pretty logging with level specified
 func PrettyLog(l logrus.Level, v ...interface{}) {
 	b, _ := json.MarshalIndent(v, "", "  ")
-	logger.Log(l, "\n", string(b))
+	WithLevel(l, "\n", string(b))
+}
+
+// PrettyLogf provides pretty logging with level specified
+func PrettyLogf(l logrus.Level, format string, v ...interface{}) {
+	b, _ := json.MarshalIndent(v, "", "  ")
+	WithLevelf(l, format, "\n", string(b))
 }
 
 // GetLogger returns the local logger
