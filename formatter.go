@@ -1,42 +1,11 @@
 package xlog
 
 import (
-	"runtime"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/sirupsen/logrus"
 )
-
-var (
-
-	// qualified package name, cached at first use
-	logrusPackage string
-
-	// Positions in the call stack when tracing to report the calling method
-	minimumCallerDepth int
-
-	// Used for caller information initialisation
-	callerInitOnce sync.Once
-
-	// Flag for whether to log caller info (off by default)
-	reportCaller bool
-
-	// Used to sync writing to the log. Locking is enabled by Default
-	mu mutexWrap
-)
-
-const (
-	maximumCallerDepth int = 25
-	knownLogrusFrames  int = 8
-)
-
-func init() {
-	// start at the bottom of the stack before the package-name cache is primed
-	minimumCallerDepth = 1
-	reportCaller = true
-}
 
 // Default key names for the default fields
 const (
@@ -84,17 +53,6 @@ type Formatter interface {
 	Format(*logrus.Entry) ([]byte, error)
 }
 
-func hasCaller() bool {
-	return reportCaller
-}
-
-// SetReportCaller .
-func SetReportCaller(hasCaller bool) {
-	mu.Lock()
-	defer mu.Unlock()
-	reportCaller = hasCaller
-}
-
 // This is to not silently overwrite `time`, `msg`, `func` and `level` fields when
 // dumping it. If this code wasn't there doing:
 //
@@ -133,7 +91,7 @@ func prefixFieldClashes(data logrus.Fields, fieldMap FieldMap, reportCaller bool
 	}
 
 	// If reportCaller is not set, 'func' will not conflict.
-	if hasCaller() {
+	if reportCaller {
 		funcKey := fieldMap.resolve(FieldKeyFunc)
 		if l, ok := data[funcKey]; ok {
 			data["fields."+funcKey] = l
@@ -143,57 +101,4 @@ func prefixFieldClashes(data logrus.Fields, fieldMap FieldMap, reportCaller bool
 			data["fields."+fileKey] = l
 		}
 	}
-}
-
-// getPackageName reduces a fully qualified function name to the package name
-// There really ought to be to be a better way...
-func getPackageName(f string) string {
-	for {
-		lastPeriod := strings.LastIndex(f, ".")
-		lastSlash := strings.LastIndex(f, "/")
-		if lastPeriod > lastSlash {
-			f = f[:lastPeriod]
-		} else {
-			break
-		}
-	}
-
-	return f
-}
-
-// getCaller retrieves the name of the first non-logrus calling function
-func getCaller() *runtime.Frame {
-	// cache this package's fully-qualified name
-	callerInitOnce.Do(func() {
-		pcs := make([]uintptr, maximumCallerDepth)
-		_ = runtime.Callers(0, pcs)
-
-		// dynamic get the package name and the minimum caller depth
-		for i := 0; i < maximumCallerDepth; i++ {
-			funcName := runtime.FuncForPC(pcs[i]).Name()
-			if strings.Contains(funcName, "getCaller") {
-				logrusPackage = getPackageName(funcName)
-				break
-			}
-		}
-
-		minimumCallerDepth = knownLogrusFrames
-	})
-
-	// Restrict the lookback frames to avoid runaway lookups
-	pcs := make([]uintptr, maximumCallerDepth)
-	depth := runtime.Callers(minimumCallerDepth, pcs)
-	frames := runtime.CallersFrames(pcs[:depth])
-
-	for f, again := frames.Next(); again; f, again = frames.Next() {
-		pkg := getPackageName(f.Function)
-
-		// If the caller isn't part of this package, we're done
-		if pkg != logrusPackage && pkg != "github.com/sirupsen/logrus" {
-			return &f //nolint:scopelint
-		}
-	}
-
-	// if we got here, we failed to find the caller's context
-	return nil
 }

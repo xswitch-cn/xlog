@@ -212,9 +212,9 @@ func (f *TextFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 				value = entry.Level.String()
 			case key == f.FieldMap.resolve(FieldKeyMsg):
 				value = entry.Message
-			case key == f.FieldMap.resolve(FieldKeyFunc) && hasCaller():
+			case key == f.FieldMap.resolve(FieldKeyFunc) && entry.HasCaller():
 				value = funcVal
-			case key == f.FieldMap.resolve(FieldKeyFile) && hasCaller():
+			case key == f.FieldMap.resolve(FieldKeyFile) && entry.HasCaller():
 				value = fileVal
 			default:
 				value = data[key]
