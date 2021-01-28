@@ -252,7 +252,7 @@ func Pretty(v ...interface{}) {
 // Prettyf provides pretty trace level logging
 func Prettyf(format string, v ...interface{}) {
 	b, _ := json.MarshalIndent(v, "", "  ")
-	WithLevelf(logrus.TraceLevel, format, "\n", string(b))
+	WithLevelf(logrus.TraceLevel, format, string(b))
 }
 
 // PrettyLog provides pretty logging with level specified
@@ -264,7 +264,7 @@ func PrettyLog(l logrus.Level, v ...interface{}) {
 // PrettyLogf provides pretty logging with level specified
 func PrettyLogf(l logrus.Level, format string, v ...interface{}) {
 	b, _ := json.MarshalIndent(v, "", "  ")
-	WithLevelf(l, format, "\n", string(b))
+	WithLevelf(l, format, string(b))
 }
 
 // GetLogger returns the local logger
