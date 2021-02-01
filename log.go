@@ -309,10 +309,3 @@ func RpcTrace(method string, request interface{}, response interface{}) {
 	rsp, _ := json.MarshalIndent(response, "", "  ")
 	WithLevel(logrus.TraceLevel, fmt.Sprintf("%s\nrequest:\n%s\nresponse:\n%s", method, string(req), string(rsp)))
 }
-
-// DialplanTrace dialplan logger
-func DialplanTrace(name string, trace interface{}, info interface{}) {
-	traceData, _ := json.MarshalIndent(trace, "", "  ")
-	infoData, _ := json.MarshalIndent(info, "", "  ")
-	WithLevel(logrus.InfoLevel, fmt.Sprintf("\ntrace:\n%s\n%s:\n%s", string(traceData), name, string(infoData)))
-}
