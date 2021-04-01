@@ -42,6 +42,7 @@ type Loki struct {
 	service   string
 	data      map[model.LabelName]model.LabelValue
 	wg        sync.WaitGroup
+	formatter *LokiFormatter
 }
 
 func NewLoki(URL string, service string, batchSize, batchWait int) (*Loki, error) {
@@ -52,6 +53,14 @@ func NewLoki(URL string, service string, batchSize, batchWait int) (*Loki, error
 		BatchWait: time.Duration(batchWait) * time.Second,
 		lineChan:  make(chan *logrus.Entry, batchSize),
 		data:      make(map[model.LabelName]model.LabelValue),
+		formatter: &LokiFormatter{
+			TimestampFormat:  "2006-01-02 15:04:05.000",
+			FullTimestamp:    true,
+			PadLevelText:     false,
+			DisableColors:    false,
+			DisableQuote:     true,
+			CallerPrettyfier: callerPrettyfier,
+		},
 	}
 
 	hostname, err := os.Hostname()
@@ -140,15 +149,12 @@ func (l *Loki) run() {
 				l.entry.labels[key] = value
 			}
 
-			message, err := ll.String()
+			serialized, err := l.formatter.Format(ll)
 			if err != nil {
-				message = ll.Message
+				l.entry.Entry.Line = ll.Message
 			}
 
-			// fix panic: runtime error: index out of range
-			ll.Buffer = &bytes.Buffer{}
-
-			l.entry.Entry.Line = message
+			l.entry.Entry.Line = string(serialized)
 
 			if batchSize+len(l.entry.Line) > l.BatchSize {
 				if err := l.sendBatch(batch); err != nil {
