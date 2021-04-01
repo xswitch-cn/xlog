@@ -145,6 +145,9 @@ func (l *Loki) run() {
 				message = ll.Message
 			}
 
+			// fix panic: runtime error: index out of range
+			ll.Buffer = &bytes.Buffer{}
+
 			l.entry.Entry.Line = message
 
 			if batchSize+len(l.entry.Line) > l.BatchSize {
