@@ -226,6 +226,14 @@ func Error(v ...interface{}) {
 	WithLevel(logrus.ErrorLevel, v...)
 }
 
+func Panic(v ... interface{}) {
+	WithLevel(logrus.PanicLevel, v...)
+}
+
+func Panicf(format string, v ... interface{}) {
+	WithLevelf(logrus.PanicLevel, format, v...)
+}
+
 // Errorf provides warn level logging
 func Errorf(format string, v ...interface{}) {
 	WithLevelf(logrus.ErrorLevel, format, v...)
