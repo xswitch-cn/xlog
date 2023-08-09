@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/sirupsen/logrus"
@@ -132,6 +133,34 @@ func SetLoki(uri string) error {
 		return err
 	}
 	logger.AddHook(loki)
+	return nil
+}
+
+// SetlogFile
+func SetLogFile(config string) error {
+	configs := strings.Split(config, ":")
+	if len(configs) != 3 || configs[0] == "" {
+		return fmt.Errorf("log config err:%s\n", config)
+	}
+	logPath := configs[0]
+	fileSize, err := strconv.Atoi(configs[1])
+	if err != nil {
+		return fmt.Errorf("log config %s fileSize Atoi  err:%v\n", config, err)
+	}
+	maxRetentionCount, err := strconv.Atoi(configs[2])
+
+	if fileSize < 10 {
+		fileSize = 10
+	}
+	if maxRetentionCount < 3 {
+		maxRetentionCount = 3
+	}
+
+	fileLog, err := NewFileLog(logPath, 102400, fileSize, maxRetentionCount)
+	if err != nil {
+		return fmt.Errorf("log config %s  NewFileLog  err:%v\n", config, err)
+	}
+	logger.AddHook(fileLog)
 	return nil
 }
 
