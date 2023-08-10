@@ -143,6 +143,9 @@ func SetLogFile(config string) error {
 		return fmt.Errorf("log config err:%s\n", config)
 	}
 	logPath := configs[0]
+	if configs[1] == "" {
+		configs[1] = "10"
+	}
 	fileSize, err := strconv.Atoi(configs[1])
 	if err != nil {
 		return fmt.Errorf("log config %s fileSize Atoi  err:%v\n", config, err)
