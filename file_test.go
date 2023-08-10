@@ -14,9 +14,15 @@ func BaseInit() {
 
 func TestLog(t *testing.T) {
 	BaseInit()
-	for i := 0; i < 100000; i++ {
-		Infof("i:%d test log", i)
+	for i := 0; i < 200000; i++ {
+		Debugf("i:%d test log", i)
 	}
 
 	time.Sleep(time.Second * 10)
+}
+
+func BenchmarkLog(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		Infof("i:%d test log", i)
+	}
 }

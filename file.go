@@ -1,7 +1,6 @@
 package xlog
 
 import (
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -34,6 +33,7 @@ func NewFileLog(logPath string, chanSize int, fileSize int, maxRetentionCount in
 	fileLog := &FileLog{
 		service:           service,
 		BatchSize:         chanSize,
+		BatchWait:         time.Second * 1,
 		lineChan:          make(chan *logrus.Entry, chanSize),
 		logPath:           logPath,
 		fileSize:          fileSize,
@@ -46,6 +46,18 @@ func NewFileLog(logPath string, chanSize int, fileSize int, maxRetentionCount in
 			DisableQuote:     true,
 			CallerPrettyfier: callerPrettyfier,
 		},
+	}
+	hostname, err := os.Hostname()
+	if err != nil {
+		return nil, err
+	}
+	fileLog.hostname = hostname
+	_, err = os.Stat(fileLog.logPath)
+	if os.IsNotExist(err) {
+		err = os.Mkdir(fileLog.logPath, 0755)
+		if err != nil {
+			return nil, fmt.Errorf("mkdir %s err:%v", fileLog.logPath, err)
+		}
 	}
 	go fileLog.Run()
 	return fileLog, nil
@@ -64,10 +76,17 @@ func (f *FileLog) Run() {
 	var (
 		curPktTime  time.Time
 		lastPktTime time.Time
-		maxWait     = time.NewTimer(f.BatchWait)
+		maxWait     = time.NewTicker(f.BatchWait)
 		streams     = []*Stream{}
 		batchSize   = 0
 	)
+
+	defer maxWait.Stop()
+
+	defer func() {
+		f.WriteFile(streams)
+	}()
+
 	for {
 		select {
 		case ll, ok := <-f.lineChan:
@@ -88,13 +107,13 @@ func (f *FileLog) Run() {
 			}
 
 			f.entry = entry{model.LabelSet{}, &Entry{Timestamp: ts}}
-			f.entry.labels["app"] = "xcc"
-			f.entry.labels["level"] = model.LabelValue(ll.Level.String())
-			f.entry.labels["hostname"] = model.LabelValue(f.hostname)
-			f.entry.labels["service"] = model.LabelValue(f.service)
-			for key, value := range f.data {
-				f.entry.labels[key] = value
-			}
+			// f.entry.labels["app"] = "xcc"
+			// f.entry.labels["level"] = model.LabelValue(ll.Level.String())
+			// f.entry.labels["hostname"] = model.LabelValue(f.hostname)
+			// f.entry.labels["service"] = model.LabelValue(f.service)
+			// for key, value := range f.data {
+			// 	f.entry.labels[key] = value
+			// }
 			serialized, err := f.formatter.Format(ll)
 			if err != nil {
 				f.entry.Entry.Line = ll.Message
@@ -106,15 +125,20 @@ func (f *FileLog) Run() {
 				f.WriteFile(streams)
 				batchSize = 0
 				streams = []*Stream{}
-				maxWait.Reset(f.BatchWait)
 			}
 
 			batchSize += len(f.entry.Line)
 			stream := &Stream{
-				Labels:  f.entry.labels.String(),
+				// Labels:  f.entry.labels.String(),
 				Entries: []*Entry{f.Entry},
 			}
 			streams = append(streams, stream)
+		case <-maxWait.C:
+			if batchSize > 0 {
+				f.WriteFile(streams)
+				batchSize = 0
+				streams = []*Stream{}
+			}
 		}
 
 	}
@@ -125,12 +149,12 @@ var file *os.File
 func (f *FileLog) WriteFile(streams []*Stream) {
 	logbytes := make([]byte, 0)
 	for _, stream := range streams {
-		streamBytes, err := json.Marshal(stream)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "%v Marshal err:%v\n", stream, err)
-		}
-		logbytes = append(logbytes, streamBytes...)
-		logbytes = append(logbytes, '\n')
+		// streamBytes, err := json.Marshal(stream)
+		// if err != nil {
+		// 	fmt.Fprintf(os.Stderr, "%v Marshal err:%v\n", stream, err)
+		// }
+		logbytes = append(logbytes, []byte(stream.Entries[0].Line)...)
+		// logbytes = append(logbytes, '\n')
 	}
 	now := time.Now()
 	fileFullName := fmt.Sprintf("%slog.%s.%s.%s", f.logPath, "xcc", f.service, now.Format("2006-01-02"))
@@ -141,6 +165,12 @@ func (f *FileLog) WriteFile(streams []*Stream) {
 			fmt.Fprintf(os.Stderr, "open file:%s err:%v\n", fileFullName, err)
 			return
 		}
+	}
+
+	_, err = file.Write(logbytes)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "write log file:%s err:%v\n", fileFullName, err)
+		return
 	}
 	fileStat, err := file.Stat()
 	if err != nil {
@@ -186,10 +216,4 @@ func (f *FileLog) WriteFile(streams []*Stream) {
 			}
 		}
 	}
-	_, err = file.Write(logbytes)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "write log file:%s err:%v\n", fileFullName, err)
-		return
-	}
-
 }
