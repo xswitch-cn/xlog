@@ -42,24 +42,21 @@ type Loki struct {
 	service   string
 	data      map[model.LabelName]model.LabelValue
 	wg        sync.WaitGroup
-	formatter *LokiFormatter
+	formatter Formatter
+	appName   string
 }
 
-func NewLoki(URL string, service string, batchSize, batchWait int) (*Loki, error) {
+func NewLoki(URL string, service, appName string, batchSize, batchWait int) (*Loki, error) {
 	l := &Loki{
 		LokiURL:   URL,
 		BatchSize: batchSize,
 		service:   service,
+		appName:   appName,
 		BatchWait: time.Duration(batchWait) * time.Second,
 		lineChan:  make(chan *logrus.Entry, batchSize),
 		data:      make(map[model.LabelName]model.LabelValue),
-		formatter: &LokiFormatter{
-			TimestampFormat:  "2006-01-02 15:04:05.000",
-			FullTimestamp:    true,
-			PadLevelText:     false,
-			DisableColors:    false,
-			DisableQuote:     true,
-			CallerPrettyfier: callerPrettyfier,
+		formatter: &PlainLineFormatter{
+			TimestampFormat: "2006-01-02 15:04:05.000",
 		},
 	}
 
@@ -71,6 +68,9 @@ func NewLoki(URL string, service string, batchSize, batchWait int) (*Loki, error
 
 	if l.service == "" {
 		l.service = hostname
+	}
+	if l.appName == "" {
+		l.appName = l.service
 	}
 	u, err := url.Parse(l.LokiURL)
 	if err != nil {
@@ -141,7 +141,7 @@ func (l *Loki) run() {
 			}
 
 			l.entry = entry{model.LabelSet{}, &Entry{Timestamp: ts}}
-			l.entry.labels["app"] = "xcc"
+			l.entry.labels["app"] = model.LabelValue(l.appName)
 			l.entry.labels["level"] = model.LabelValue(ll.Level.String())
 			l.entry.labels["hostname"] = model.LabelValue(l.hostname)
 			l.entry.labels["service"] = model.LabelValue(l.service)

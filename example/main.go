@@ -1,8 +1,10 @@
 package main
 
 import (
-	"xswitch.cn/core/xlog"
-	"xswitch.cn/core/xlog/example/mylog"
+	"xlog/example/mylog"
+
+	"github.com/xswitch-cn/xlog"
+	//"xswitch.cn/core/xlog/example/mylog"
 )
 
 func log2() {
