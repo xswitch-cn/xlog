@@ -73,42 +73,7 @@ func callerPrettyfier(f *runtime.Frame) (string, string) {
 }
 
 func init() {
-	// JSON
-	// logger.SetReportCaller(false)
-	// logger.SetFormatter(&JSONFormatter{
-	// 	TimestampFormat: "2006-01-02 15:04:05.000",
-	// 	PrettyPrint:     false,
-	// 	CallerPrettyfier: func(f *runtime.Frame) (string, string) {
-	// 		s := strings.Split(f.Function, ".")
-	// 		funcname := s[len(s)-1]
-	// 		_, filename := path.Split(f.File)
-	// 		return funcname, filename
-	// 	},
-	// })
-
-	// MICRO
-	// logger.SetFormatter(&TextFormatter{
-	// 	TimestampFormat: "2006-01-02 15:04:05.000",
-	// 	FullTimestamp:   true,
-	// 	PadLevelText:    false,
-	// 	DisableColors:   true,
-	// 	DisableQuote:    true,
-	// 	SortingFunc: func(keys []string) []string {
-	// 		if len(service) > 0 {
-	// 			return []string{
-	// 				"time", "level", "file", "service", "msg",
-	// 			}
-	// 		}
-	// 		return []string{
-	// 			"time", "level", "file", "msg",
-	// 		}
-	// 	},
-	// 	CallerPrettyfier: func(f *runtime.Frame) (string, string) {
-	// 		filename := logCallerfilePath(f.File)
-	// 		return "", fmt.Sprintf("%s:%d", filename, f.Line)
-	// 	},
-	// })
-
+	service = "xlog"
 	logger.SetFormatter(&TextFormatter{
 		TimestampFormat:  "2006-01-02 15:04:05.000",
 		FullTimestamp:    true,
@@ -128,7 +93,17 @@ func SetCaller(isReport bool) {
 
 // SetLoki
 func SetLoki(uri string) error {
-	loki, err := NewLoki(uri, service, 102400, 1)
+	loki, err := NewLoki(uri, service, "", 102400, 1)
+	if err != nil {
+		return err
+	}
+	logger.AddHook(loki)
+	return nil
+}
+
+// SetLoki2
+func SetLoki2(uri, appName string) error {
+	loki, err := NewLoki(uri, service, appName, 102400, 1)
 	if err != nil {
 		return err
 	}
@@ -258,11 +233,11 @@ func Error(v ...interface{}) {
 	WithLevel(logrus.ErrorLevel, v...)
 }
 
-func Panic(v ... interface{}) {
+func Panic(v ...interface{}) {
 	WithLevel(logrus.PanicLevel, v...)
 }
 
-func Panicf(format string, v ... interface{}) {
+func Panicf(format string, v ...interface{}) {
 	WithLevelf(logrus.PanicLevel, format, v...)
 }
 

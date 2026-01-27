@@ -1,17 +1,98 @@
 package xlog
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
-	timestamp "github.com/golang/protobuf/ptypes/timestamp"
+	"github.com/golang/protobuf/ptypes/timestamp"
 	"github.com/prometheus/common/model"
 	"github.com/sirupsen/logrus"
 )
+
+type PlainLineFormatter struct {
+	TimestampFormat string
+}
+
+func (f *PlainLineFormatter) Format(entry *logrus.Entry) ([]byte, error) {
+	timestampFormat := f.TimestampFormat
+	if timestampFormat == "" {
+		timestampFormat = "2006-01-02 15:04:05.000"
+	}
+
+	levelText := strings.ToUpper(entry.Level.String())
+	timestampText := entry.Time.Format(timestampFormat)
+	message := strings.TrimSuffix(entry.Message, "\n")
+
+	serviceVal := ""
+	if v, ok := entry.Data["service"]; ok {
+		serviceVal = fmt.Sprint(v)
+	}
+
+	caller := ""
+	if entry.HasCaller() && entry.Caller != nil {
+		_, fileVal := callerPrettyfier(entry.Caller)
+		caller = fileVal
+	}
+
+	keys := make([]string, 0, len(entry.Data))
+	for k := range entry.Data {
+		if k == "service" {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	var fieldBuf bytes.Buffer
+	for _, k := range keys {
+		v, ok := entry.Data[k]
+		if !ok {
+			continue
+		}
+		if fieldBuf.Len() == 0 {
+			fieldBuf.WriteByte('[')
+		} else {
+			fieldBuf.WriteString(", ")
+		}
+		fieldBuf.WriteString(k)
+		fieldBuf.WriteByte('=')
+		fieldBuf.WriteString(fmt.Sprint(v))
+	}
+	if fieldBuf.Len() > 0 {
+		fieldBuf.WriteByte(']')
+	}
+
+	var b bytes.Buffer
+	b.WriteString(timestampText)
+	b.WriteByte(' ')
+	b.WriteString(levelText)
+	if serviceVal != "" {
+		b.WriteString(" [")
+		b.WriteString(serviceVal)
+		b.WriteByte(']')
+	}
+	if caller != "" {
+		b.WriteByte(' ')
+		b.WriteString(caller)
+	}
+	if message != "" {
+		b.WriteByte(' ')
+		b.WriteString(message)
+	}
+	if fieldBuf.Len() > 0 {
+		b.WriteByte(' ')
+		b.WriteString(fieldBuf.String())
+	}
+	b.WriteByte('\n')
+	return b.Bytes(), nil
+}
 
 type FileLog struct {
 	entry
@@ -25,7 +106,8 @@ type FileLog struct {
 	service           string
 	data              map[model.LabelName]model.LabelValue
 	wg                sync.WaitGroup
-	formatter         *LokiFormatter
+	formatter         Formatter
+	file              *os.File
 }
 
 func NewFileLog(logPath string, chanSize int, fileSize int, maxRetentionCount int) (*FileLog, error) {
@@ -38,13 +120,8 @@ func NewFileLog(logPath string, chanSize int, fileSize int, maxRetentionCount in
 		logPath:           logPath,
 		fileSize:          fileSize,
 		maxRetentionCount: maxRetentionCount,
-		formatter: &LokiFormatter{
-			TimestampFormat:  "2006-01-02 15:04:05.000",
-			FullTimestamp:    true,
-			PadLevelText:     false,
-			DisableColors:    false,
-			DisableQuote:     true,
-			CallerPrettyfier: callerPrettyfier,
+		formatter: &PlainLineFormatter{
+			TimestampFormat: "2006-01-02 15:04:05.000",
 		},
 	}
 	hostname, err := os.Hostname()
@@ -144,8 +221,6 @@ func (f *FileLog) Run() {
 	}
 }
 
-var file *os.File
-
 func (f *FileLog) WriteFile(streams []*Stream) {
 	logbytes := make([]byte, 0)
 	for _, stream := range streams {
@@ -157,31 +232,43 @@ func (f *FileLog) WriteFile(streams []*Stream) {
 		// logbytes = append(logbytes, '\n')
 	}
 	now := time.Now()
-	fileFullName := fmt.Sprintf("%slog.%s.%s.%s", f.logPath, "xcc", f.service, now.Format("2006-01-02"))
+
+	fileFullName := filepath.Join(f.logPath, fmt.Sprintf("log.%s.%s", service, now.Format("2006-01-02")))
 	var err error
-	if file == nil {
-		file, err = os.OpenFile(fileFullName, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0644)
+	if f.file == nil {
+		f.file, err = os.OpenFile(fileFullName, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "open file:%s err:%v\n", fileFullName, err)
 			return
 		}
 	}
 
-	_, err = file.Write(logbytes)
+	_, err = f.file.Write(logbytes)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "write log file:%s err:%v\n", fileFullName, err)
 		return
 	}
-	fileStat, err := file.Stat()
+	fileStat, err := f.file.Stat()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "stat file:%s err:%v\n", fileFullName, err)
 		return
 	}
 	if fileStat.Size() > int64(f.fileSize)*1024*1024 {
-		newFileFullName := fmt.Sprintf("%slog.%s.%s.%s.%s", f.logPath, "xcc", f.service, now.Format("2006-01-02"), now.Format("15-04-05"))
-		err = os.Rename(fileFullName, newFileFullName)
+		baseRotatedName := filepath.Join(f.logPath, fmt.Sprintf("log.%s.%s.%d", service, now.Format("2006-01-02"), now.UnixNano()))
+		rotatedName := baseRotatedName
+		for i := 1; ; i++ {
+			_, statErr := os.Stat(rotatedName)
+			if os.IsNotExist(statErr) {
+				break
+			}
+			rotatedName = fmt.Sprintf("%s.%d", baseRotatedName, i)
+		}
+
+		_ = f.file.Close()
+		f.file = nil
+		err = os.Rename(fileFullName, rotatedName)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "mv file:%s to file:%s err:%v\n", fileFullName, newFileFullName, err)
+			fmt.Fprintf(os.Stderr, "mv file:%s to file:%s err:%v\n", fileFullName, rotatedName, err)
 		} else {
 			dirEntrys, err := os.ReadDir(f.logPath)
 			if err != nil {
@@ -190,7 +277,7 @@ func (f *FileLog) WriteFile(streams []*Stream) {
 				count := 0
 				var firstFile fs.FileInfo
 				for _, dirEntry := range dirEntrys {
-					if strings.HasPrefix(dirEntry.Name(), fmt.Sprintf("log.%s.%s", "xcc", f.service)) {
+					if strings.HasPrefix(dirEntry.Name(), fmt.Sprintf("log.%s.", service)) {
 						count = count + 1
 					}
 					fileInfo, err := dirEntry.Info()
@@ -203,13 +290,13 @@ func (f *FileLog) WriteFile(streams []*Stream) {
 					}
 				}
 				if count > f.maxRetentionCount {
-					err = os.Remove(fmt.Sprintf("%s%s", f.logPath, firstFile.Name()))
+					err = os.Remove(filepath.Join(f.logPath, firstFile.Name()))
 					if err != nil {
 						fmt.Fprintf(os.Stderr, "Remove file:%s err:%v\n", firstFile.Name(), err)
 					}
 				}
 			}
-			file, err = os.OpenFile(fileFullName, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0644)
+			f.file, err = os.OpenFile(fileFullName, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "open file:%s err:%v\n", fileFullName, err)
 				return

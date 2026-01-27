@@ -287,13 +287,47 @@ func (f *TextFormatter) printColored(b *bytes.Buffer, entry *logrus.Entry, keys 
 		service = fmt.Sprintf(" [%s]", service)
 	}
 
+	var fieldBuf bytes.Buffer
+	for _, k := range keys {
+		if k == "service" {
+			continue
+		}
+		v, ok := data[k]
+		if !ok {
+			continue
+		}
+		if fieldBuf.Len() == 0 {
+			fieldBuf.WriteByte('[')
+		} else {
+			fieldBuf.WriteString(", ")
+		}
+		fieldBuf.WriteString(k)
+		fieldBuf.WriteByte('=')
+		fieldBuf.WriteString(fmt.Sprint(v))
+	}
+	if fieldBuf.Len() > 0 {
+		fieldBuf.WriteByte(']')
+	}
+
 	switch {
 	case f.DisableTimestamp:
-		fmt.Fprintf(b, "\x1b[%dm%s\x1b[0m%s %-44s ", levelColor, levelText, caller, entry.Message)
+		fmt.Fprintf(b, "\x1b[%dm%s%s %s %s", levelColor, levelText, service, caller, entry.Message)
+		if fieldBuf.Len() > 0 {
+			fmt.Fprintf(b, " %s", fieldBuf.String())
+		}
+		fmt.Fprintf(b, "\x1b[0m")
 	case !f.FullTimestamp:
-		fmt.Fprintf(b, "\x1b[%dm%s\x1b[0m[%04d]%s %-44s ", levelColor, levelText, int(entry.Time.Sub(baseTimestamp)/time.Second), caller, entry.Message)
+		fmt.Fprintf(b, "\x1b[%dm%s %s%s %s %s", levelColor, entry.Time.Format(timestampFormat), levelText, service, caller, entry.Message)
+		if fieldBuf.Len() > 0 {
+			fmt.Fprintf(b, " %s", fieldBuf.String())
+		}
+		fmt.Fprintf(b, "\x1b[0m")
 	default:
-		fmt.Fprintf(b, "%s\x1b[%dm %s%s %s %-44s\x1b[0m", entry.Time.Format(timestampFormat), levelColor, levelText, service, caller, entry.Message)
+		fmt.Fprintf(b, "\x1b[%dm%s %s%s %s %s", levelColor, entry.Time.Format(timestampFormat), levelText, service, caller, entry.Message)
+		if fieldBuf.Len() > 0 {
+			fmt.Fprintf(b, " %s", fieldBuf.String())
+		}
+		fmt.Fprintf(b, "\x1b[0m")
 	}
 }
 

@@ -1,6 +1,6 @@
 package mylog
 
-import "xswitch.cn/core/xlog"
+import "github.com/xswitch-cn/xlog"
 
 // Log3 .
 func Log3() {
